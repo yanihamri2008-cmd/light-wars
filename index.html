@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>Light Wars</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#05060f">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+:root{--bg:#05060f;--red:#ff2d55;--blue:#2d8bff;--green:#39ff88;--txt:#e8ecff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif;overflow:hidden}
+.screen{position:fixed;inset:0;display:none}
+.screen.on{display:block}
+#lobby{display:none;padding:24px;overflow:auto}
+#lobby.on{display:flex;flex-direction:column;justify-content:center;gap:14px;max-width:460px;margin:auto}
+h1{margin:0;font-size:38px;letter-spacing:2px;text-align:center;color:#fff;text-shadow:0 0 18px var(--blue),0 0 40px var(--red)}
+.sub{text-align:center;opacity:.7;margin-top:-8px}
+input{width:100%;padding:14px;border-radius:12px;border:1px solid #2a3060;background:#0c1030;color:#fff;font-size:18px;text-align:center;user-select:text}
+.teams{display:flex;gap:10px}
+.team{flex:1;padding:14px;border-radius:12px;border:2px solid #2a3060;text-align:center;font-size:18px;background:#0c1030}
+.team.red.sel{border-color:var(--red);box-shadow:0 0 18px var(--red);background:#2a0a14}
+.team.blue.sel{border-color:var(--blue);box-shadow:0 0 18px var(--blue);background:#0a1a2e}
+button.big{padding:16px;border-radius:14px;border:0;font-size:20px;font-weight:700;color:#05060f;background:var(--green);box-shadow:0 0 22px var(--green)}
+.note{font-size:13px;opacity:.65;line-height:1.7}
+#err{color:#ff9aa8;text-align:center;min-height:20px}
+#game video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+#cross{position:absolute;left:50%;top:50%;width:90px;height:90px;margin:-45px 0 0 -45px;border:3px solid rgba(255,255,255,.8);border-radius:50%;transition:.15s}
+#cross:before,#cross:after{content:'';position:absolute;background:rgba(255,255,255,.8)}
+#cross:before{left:50%;top:-14px;bottom:-14px;width:2px;margin-left:-1px}
+#cross:after{top:50%;left:-14px;right:-14px;height:2px;margin-top:-1px}
+#cross.lock{border-color:var(--red);box-shadow:0 0 24px var(--red);transform:scale(.85)}
+#lockinfo{position:absolute;left:0;right:0;top:calc(50% + 60px);text-align:center;font-size:18px;font-weight:700;color:#fff;text-shadow:0 0 8px #000}
+#top{position:absolute;top:calc(env(safe-area-inset-top,0px) + 8px);left:8px;right:8px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
+.pill{background:rgba(5,6,15,.65);border:1px solid #2a3060;border-radius:12px;padding:6px 10px;font-size:14px;backdrop-filter:blur(4px)}
+#hpbar{width:150px;height:12px;background:#222;border-radius:8px;overflow:hidden;margin-top:4px}
+#hpfill{height:100%;width:100%;background:var(--green);transition:width .2s}
+#radar{width:120px;height:120px;border-radius:50%;background:rgba(5,6,15,.6);border:1px solid #2a3060}
+#feed{position:absolute;left:8px;right:8px;top:calc(env(safe-area-inset-top,0px) + 150px);text-align:center;pointer-events:none}
+#feed div{display:inline-block;margin:2px;background:rgba(5,6,15,.7);padding:4px 10px;border-radius:10px;font-size:14px}
+#bottom{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);left:0;right:0;display:flex;justify-content:space-around;align-items:center}
+#fire{width:120px;height:120px;border-radius:50%;border:0;font-size:22px;font-weight:800;color:#fff;background:radial-gradient(circle,#ff5a7a,#c4002e);box-shadow:0 0 30px var(--red)}
+#fire:active{transform:scale(.92)}
+.sm{width:64px;height:64px;border-radius:50%;border:1px solid #2a3060;background:rgba(5,6,15,.7);color:#fff;font-size:13px}
+#flash{position:absolute;inset:0;background:rgba(255,0,40,.45);opacity:0;pointer-events:none;transition:opacity .3s}
+#down{position:absolute;inset:0;background:rgba(40,0,10,.8);display:none;align-items:center;justify-content:center;font-size:30px;font-weight:800;text-align:center}
+#board{position:absolute;inset:0;background:rgba(5,6,15,.92);display:none;padding:calc(env(safe-area-inset-top,0px) + 20px) 18px 20px;overflow:auto}
+#board h2{margin:6px 0}
+.row{display:flex;justify-content:space-between;padding:8px 10px;border-bottom:1px solid #1d2350}
+.tr{color:var(--red)}.tb{color:var(--blue)}
+</style>
+</head>
+<body>
+
+<div id="lobby" class="screen on">
+  <h1>LIGHT WARS</h1>
+  <div class="sub">لعبة ليزر تاج بالكاميرا والـ GPS</div>
+  <input id="name" placeholder="اسمك في اللعبة" maxlength="14">
+  <div class="teams">
+    <div class="team red sel" data-t="red">🔴 الفريق الأحمر</div>
+    <div class="team blue" data-t="blue">🔵 الفريق الأزرق</div>
+  </div>
+  <input id="room" placeholder="كود الغرفة (مثلاً: ABC1)" maxlength="10" style="text-transform:uppercase">
+  <button class="big" id="go">ابدأ اللعب</button>
+  <div id="err"></div>
+  <div class="note">
+    • كل اللاعبين يكتبون نفس كود الغرفة ويختارون فريقهم.<br>
+    • اسمح بالكاميرا والموقع والحساسات عندما يطلب المتصفح.<br>
+    • وجّه الكاميرا نحو الخصم داخل نطاق 30 متر واضغط FIRE.<br>
+    • الأفضل اللعب في مكان مفتوح لأن الـ GPS ضعيف داخل المباني.
+  </div>
+</div>
+
+<div id="game" class="screen">
+  <video id="cam" autoplay playsinline muted></video>
+  <div id="cross"></div>
+  <div id="lockinfo"></div>
+  <div id="top">
+    <div class="pill"><div id="who"></div><div id="hpbar"><div id="hpfill"></div></div><div id="stat" style="margin-top:4px"></div><div id="gps" style="font-size:11px;opacity:.7"></div></div>
+    <canvas id="radar" width="240" height="240"></canvas>
+  </div>
+  <div id="feed"></div>
+  <div id="flash"></div>
+  <div id="down"><div>أُصبت! 💀<br><span style="font-size:18px;font-weight:400">ستعود للعب بعد قليل...</span></div></div>
+  <div id="bottom">
+    <button class="sm" id="bBoard">النتائج</button>
+    <button id="fire">FIRE</button>
+    <button class="sm" id="bLeave">خروج</button>
+  </div>
+  <div id="board"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+const SB_URL='https://qtklyikcbvltuwonnlok.supabase.co';
+const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF0a2x5aWtjYnZsdHV3b25ubG9rIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQzMzAzMjAsImV4cCI6MjEwOTkwNjMyMH0.1lXh-FRmJSfryJ-rgG1zhwjvLamUxwCZepqRcsNnzmM';
+const RANGE=30, CONE=18, DMG=20, RESPAWN=5000, STALE=20000;
+const sb=supabase.createClient(SB_URL,SB_KEY);
+const $=id=>document.getElementById(id);
+const rad=Math.PI/180;
+function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
+const me={id:ls('lw_id')||(()=>{const i=crypto.randomUUID();ls('lw_id',i);return i})(),name:'',team:'red',hp:100,score:0,deaths:0,lat:null,lng:null,heading:0,acc:null,down:false};
+let room='',others=new Map(),seen=new Set(),lastFire=0,timers=[],chans=[],audio=null,headSm=null;
+
+$('name').value=ls('lw_name')||'';
+$('room').value=ls('lw_room')||'';
+setTeam(ls('lw_team')||'red');
+document.querySelectorAll('.team').forEach(el=>el.onclick=()=>setTeam(el.dataset.t));
+function setTeam(t){me.team=t;document.querySelectorAll('.team').forEach(el=>el.classList.toggle('sel',el.dataset.t===t))}
+
+function beep(f,d,type){try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();const o=audio.createOscillator(),g=audio.createGain();o.type=type||'sawtooth';o.frequency.setValueAtTime(f,audio.currentTime);o.frequency.exponentialRampToValueAtTime(f/3,audio.currentTime+d);g.gain.setValueAtTime(.25,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d);o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+d)}catch(e){}}
+function vib(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
+
+function dist(a,b,c,d){const R=6371000,dp=(c-a)*rad,dl=(d-b)*rad;const x=Math.sin(dp/2)**2+Math.cos(a*rad)*Math.cos(c*rad)*Math.sin(dl/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
+function bearing(a,b,c,d){const dl=(d-b)*rad,y=Math.sin(dl)*Math.cos(c*rad),x=Math.cos(a*rad)*Math.sin(c*rad)-Math.sin(a*rad)*Math.cos(c*rad)*Math.cos(dl);return (Math.atan2(y,x)/rad+360)%360}
+function adiff(a,b){let d=Math.abs(a-b)%360;return d>180?360-d:d}
+
+async function startSensors(){
+  if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function'){try{await DeviceOrientationEvent.requestPermission()}catch(e){}}
+  const onO=e=>{
+    let hd=null;
+    if(e.webkitCompassHeading!=null){hd=e.webkitCompassHeading}
+    else if(e.alpha!=null&&(e.absolute||e.type==='deviceorientationabsolute')){
+      const x=(e.beta||0)*rad,y=(e.gamma||0)*rad,z=e.alpha*rad;
+      const cY=Math.cos(y),cZ=Math.cos(z),sX=Math.sin(x),sY=Math.sin(y),sZ=Math.sin(z);
+      const Vx=-cZ*sY-sZ*sX*cY,Vy=-sZ*sY+cZ*sX*cY;
+      hd=Math.atan2(Vx,Vy)/rad;if(hd<0)hd+=360;
+    }
+    if(hd==null)return;
+    if(headSm==null)headSm=hd;else{let d=((hd-headSm+540)%360)-180;headSm=(headSm+d*0.25+360)%360}
+    me.heading=headSm;
+  };
+  addEventListener('deviceorientationabsolute',onO,true);
+  addEventListener('deviceorientation',onO,true);
+  navigator.geolocation.watchPosition(p=>{me.lat=p.coords.latitude;me.lng=p.coords.longitude;me.acc=p.coords.accuracy},e=>{$('gps').textContent='GPS: '+e.message},{enableHighAccuracy:true,maximumAge:500,timeout:15000});
+  try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});$('cam').srcObject=s}catch(e){}
+  try{navigator.wakeLock&&navigator.wakeLock.request('screen')}catch(e){}
+}
+
+$('go').onclick=async()=>{
+  const name=$('name').value.trim(),code=$('room').value.trim().toUpperCase();
+  if(!name||!code){$('err').textContent='اكتب اسمك وكود الغرفة';return}
+  me.name=name;room=code;ls('lw_name',name);ls('lw_room',code);ls('lw_team',me.team);
+  $('err').textContent='جارٍ التحضير...';
+  if(!navigator.geolocation){$('err').textContent='المتصفح لا يدعم GPS';return}
+  await startSensors();
+  me.hp=100;me.score=0;me.deaths=0;me.down=false;others.clear();seen.clear();
+  await loadPlayers();subscribe();
+  $('lobby').classList.remove('on');$('game').classList.add('on');
+  $('err').textContent='';
+  timers.push(setInterval(upload,1000),setInterval(tick,200));
+  upload();beep(600,.15,'square');
+};
+
+async function loadPlayers(){
+  const since=new Date(Date.now()-30000).toISOString();
+  const {data}=await sb.from('lw_players').select('*').eq('room',room).gte('updated_at',since);
+  (data||[]).forEach(r=>{if(r.id!==me.id)others.set(r.id,{...r,seenAt:Date.now()})});
+}
+
+function subscribe(){
+  const c1=sb.channel('lwp-'+room).on('postgres_changes',{event:'*',schema:'public',table:'lw_players',filter:'room=eq.'+room},p=>{
+    if(p.eventType==='DELETE'){others.delete(p.old.id);return}
+    const r=p.new;if(!r||r.id===me.id)return;others.set(r.id,{...r,seenAt:Date.now()});
+  }).subscribe();
+  const c2=sb.channel('lws-'+room).on('postgres_changes',{event:'INSERT',schema:'public',table:'lw_shots',filter:'room=eq.'+room},p=>onShot(p.new)).subscribe();
+  chans=[c1,c2];
+}
+
+function toast(t){const d=document.createElement('div');d.textContent=t;$('feed').appendChild(d);setTimeout(()=>d.remove(),3500)}
+
+function onShot(s){
+  if(seen.has(s.id))return;seen.add(s.id);
+  const sh=others.get(s.shooter),nm=sh?sh.name:'لاعب';
+  if(s.target===me.id&&!me.down){
+    me.hp=Math.max(0,me.hp-s.damage);
+    const f=$('flash');f.style.opacity=1;setTimeout(()=>f.style.opacity=0,250);
+    vib(200);beep(180,.3,'square');toast('💥 '+nm+' أصابك');
+    if(me.hp<=0){
+      me.down=true;me.deaths++;$('down').style.display='flex';vib([300,100,300]);
+      setTimeout(()=>{me.hp=100;me.down=false;$('down').style.display='none';upload()},RESPAWN);
+    }
+    upload();
+  } else if(s.shooter!==me.id&&s.target){
+    const t=others.get(s.target);
+    if(t)toast('🔫 '+nm+' ➜ '+t.name);
+  }
+}
+
+async function upload(){
+  if(me.lat==null)return;
+  try{await sb.from('lw_players').upsert({id:me.id,room,name:me.name,team:me.team,lat:me.lat,lng:me.lng,heading:me.heading,hp:me.hp,score:me.score,deaths:me.deaths,updated_at:new Date().toISOString()})}catch(e){}
+}
+
+function findTarget(){
+  if(me.lat==null)return null;
+  let best=null;
+  others.forEach(o=>{
+    if(o.team===me.team||o.hp<=0||Date.now()-o.seenAt>STALE||o.lat==null)return;
+    const d=dist(me.lat,me.lng,o.lat,o.lng);if(d>RANGE)return;
+    const df=adiff(me.heading,bearing(me.lat,me.lng,o.lat,o.lng));
+    const lim=Math.max(CONE,Math.min(60,(Math.atan2(2,Math.max(d,1))/rad)+CONE*0.5));
+    if(df<=lim&&(!best||df<best.df))best={o,d,df};
+  });
+  return best;
+}
+
+$('fire').onclick=async()=>{
+  if(me.down)return;const n=Date.now();if(n-lastFire<400)return;lastFire=n;
+  beep(900,.18);vib(40);
+  const t=findTarget();
+  const row={room,shooter:me.id,target:t?t.o.id:null,damage:DMG};
+  if(t){me.score+=10;toast('🎯 أصبت '+t.o.name+' ('+Math.round(t.d)+'م)');vib([40,40,40])}
+  try{await sb.from('lw_shots').insert(row)}catch(e){}
+  if(t)upload();
+};
+
+function tick(){
+  others.forEach((o,k)=>{if(Date.now()-o.seenAt>STALE*3)others.delete(k)});
+  const t=findTarget();
+  $('cross').classList.toggle('lock',!!t);
+  $('lockinfo').textContent=t?(t.o.name+' • '+Math.round(t.d)+'م'):'';
+  $('who').innerHTML='<b class="'+(me.team==='red'?'tr':'tb')+'">'+esc(me.name)+'</b> • غرفة '+esc(room);
+  $('hpfill').style.width=me.hp+'%';$('hpfill').style.background=me.hp>50?'#39ff88':me.hp>25?'#ffc83d':'#ff2d55';
+  $('stat').textContent='النقاط '+me.score+' • الموت '+me.deaths;
+  $('gps').textContent=me.lat==null?'GPS: ننتظر الإشارة...':('GPS ±'+Math.round(me.acc||0)+'م • اتجاه '+Math.round(me.heading)+'°');
+  drawRadar();
+}
+
+function drawRadar(){
+  const c=$('radar'),x=c.getContext('2d'),W=c.width,R=W/2;
+  x.clearRect(0,0,W,W);
+  x.strokeStyle='#2a3060';x.lineWidth=2;
+  [R-4,R*0.66,R*0.33].forEach(r=>{x.beginPath();x.arc(R,R,r,0,7);x.stroke()});
+  x.strokeStyle='rgba(57,255,136,.5)';
+  x.beginPath();x.moveTo(R,R);x.lineTo(R+Math.sin(-CONE*rad)*R,R-Math.cos(-CONE*rad)*R);x.moveTo(R,R);x.lineTo(R+Math.sin(CONE*rad)*R,R-Math.cos(CONE*rad)*R);x.stroke();
+  x.fillStyle='#fff';x.beginPath();x.arc(R,R,6,0,7);x.fill();
+  if(me.lat==null)return;
+  const scale=(R-8)/(RANGE*1.5);
+  others.forEach(o=>{
+    if(Date.now()-o.seenAt>STALE||o.lat==null)return;
+    const d=dist(me.lat,me.lng,o.lat,o.lng),b=(bearing(me.lat,me.lng,o.lat,o.lng)-me.heading)*rad;
+    const rr=Math.min(d*scale,R-8);
+    x.fillStyle=o.team==='red'?'#ff2d55':'#2d8bff';
+    x.globalAlpha=o.hp>0?1:.3;
+    x.beginPath();x.arc(R+Math.sin(b)*rr,R-Math.cos(b)*rr,8,0,7);x.fill();
+  });
+  x.globalAlpha=1;
+}
+
+$('bBoard').onclick=()=>{
+  const b=$('board');
+  if(b.style.display==='block'){b.style.display='none';return}
+  const all=[{...me}];others.forEach(o=>{if(Date.now()-o.seenAt<STALE*3)all.push(o)});
+  const tot={red:0,blue:0};all.forEach(p=>tot[p.team]+=p.score||0);
+  all.sort((a,b)=>(b.score||0)-(a.score||0));
+  b.innerHTML='<h2>النتائج</h2><div class="row"><span class="tr">🔴 الأحمر</span><b>'+tot.red+'</b></div><div class="row"><span class="tb">🔵 الأزرق</span><b>'+tot.blue+'</b></div><h2>اللاعبون</h2>'+all.map(p=>'<div class="row"><span class="'+(p.team==='red'?'tr':'tb')+'">'+esc(p.name)+(p.id===me.id?' (أنت)':'')+'</span><span>'+(p.score||0)+' نقطة • '+(p.deaths||0)+' موت</span></div>').join('')+'<p style="text-align:center;opacity:.6">اضغط للإغلاق</p>';
+  b.style.display='block';b.onclick=()=>b.style.display='none';
+};
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+
+$('bLeave').onclick=async()=>{
+  timers.forEach(clearInterval);timers=[];
+  chans.forEach(c=>sb.removeChannel(c));chans=[];
+  try{await sb.from('lw_players').delete().eq('id',me.id)}catch(e){}
+  location.reload();
+};
+</script>
+</body>
+</html>
